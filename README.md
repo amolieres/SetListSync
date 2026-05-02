@@ -43,9 +43,13 @@ Managing setlists in a band often means juggling spreadsheets, PDFs, chat messag
   - Gig statistics card (song count + total duration, reactive)
   - Import sets from a previous gig on creation
   - Edit / view toggle mode on `GigDetailScreen`
+- 🟠 **Export setlists** as PDF or image for sharing
 - ⚪️ Add **member-specific song notes**
   - e.g. lyrics for singer, pedal settings for guitarist, first note for bassist
-- ⚪️ **Export setlists** as PDF or image for sharing
+- ⚪️ **Concert mode**
+  - Display each member's notes according to their profile (singer, guitarist, bassist…)
+  - Concert timing overview
+  - Current song highlighted, upcoming songs visible at a glance
 
 #### Technical Stack
 - 🟢 Local database — Room (Android, iOS, Desktop) — v3 (migration v2→v3 applied)
@@ -56,8 +60,8 @@ Managing setlists in a band often means juggling spreadsheets, PDFs, chat messag
 - 🟢 Internationalization (FR/EN) — all strings centralized in `composeResources/values/strings.xml`, French translation in `values-fr/strings.xml`
 - 🟢 App theme — custom Material 3 color scheme & typography + extractable design system (`app/designsystem/`)
 - 🟢 App icon — launcher icon for Android, iOS, Desktop
-- ⚪️ PDF exporter
-- ⚪️ Printer management
+- 🟠 PDF exporter
+- 🟠 Printer management
 
 
 ### 🔜 Phase 2 – Live Sync Mode (Online)
@@ -135,7 +139,9 @@ Make planning smarter:
 | App icon | 🟢 Done | Launcher icon for Android, iOS, Desktop |
 | Song feature | 🟢 Done | Full CRUD per band — `BandSongsScreen` (list with `SongItem` cards), `BandSongDetailScreen` (add/edit), Deezer search, GetSongBPM auto-fill, `SongKey` enum (30 keys, FR/EN display via `NoteNotation`), song count in band list |
 | Gig & SetList feature | 🟢 Done | Multi-set per gig, add/remove/reorder songs (drag-and-drop), duration computation, import sets from previous gig, edit/view toggle |
-| PDF export | ⚪️ Not started | — |
+| PDF export & print | 🟠 In progress | Export setlist as PDF / image, printer management |
+| Member-specific song notes | ⚪️ Not started | Lyrics, pedal settings, first note per role |
+| Concert mode | ⚪️ Not started | Role-based notes display, timing, current & upcoming songs |
 
 ---
 
