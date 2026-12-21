@@ -6,6 +6,20 @@ description: |
 
 # Android / KMP Compose UI Patterns
 
+
+## SetListSync specifics (read first)
+
+- This is **Compose Multiplatform**: use `org.jetbrains.compose.resources` — `stringResource(Res.string.x)`, `pluralStringResource`, `painterResource(Res.drawable.x)` (generated `setlistsync.composeapp.generated.resources.*`), **never** `R.string`/`R.drawable`. Every user-facing string goes into both `composeResources/values/strings.xml` and `values-fr/strings.xml`.
+- "Action" in the examples below = the screen's **`UiEvent`** sent through `onScreenEvent`; "State" = `XxxUiState` (see **android-presentation-mvi**). Screens collect the one-time `Flow<Event>` in a `LaunchedEffect` — the project's accepted exception to "avoid side effects".
+- Design system = `app/designsystem` (`AppDimens` spacing/icon constants, `App*` components: `AppConfirmDialog`, `AppEditModeActionRow`, `AppGenreInput`, `AppInfoRow`, `AppLoadingButton`, `AppRemovableChip`, `AppCenteredLoader`/`AppCenteredMessage` in `AppScreenState.kt`) and `app/theme` (`AppTheme`, `Color.kt`, `Type.kt`). **Reuse them and use `AppDimens` instead of raw `dp` literals**; add a new `App*` component when a pattern appears in a second screen. It is not a separate Gradle module.
+- Drag-and-drop reordering uses `sh.calvin.reorderable` (`ReorderableItem`, `rememberReorderableLazyListState`) in the gig set lists.
+- Screens support an **edit/view toggle** (`isEditing` in the UiState, `AppEditModeActionRow`) — keep that state in the ViewModel.
+- Previews: `androidx.compose.ui.tooling.preview.Preview` (Compose MP artifact `ui-tooling-preview`), 3-4 per screen (loading / content / editing / empty) with sample data built at top of the file, `eventFlow = emptyFlow()`, `onScreenEvent = {}`. Existing previews do not wrap in `AppTheme`; wrap new ones.
+- State collection: `collectAsStateWithLifecycle()` for new Roots (`lifecycle-runtime-compose` is in the catalog); older Roots use `collectAsState()`.
+- Accessibility: all existing icon `contentDescription`s already use `stringResource` — keep it that way (add `cd_*` / `<feature>_cd_*` strings in both languages).
+- Stability: nothing is annotated `@Stable`; add it only when a Compose compiler report shows a real recomposition problem.
+- Platform reality: UI must work on Android, iOS and desktop (mouse + keyboard). Avoid Android-only APIs in `commonMain`; iOS text-field quirks were already fixed once (`fix: Improve user auth screen input for iOS`).
+
 ## Core Principle
 
 The UI is dumb. Composables render state and forward user actions — nothing more. All state lives in the ViewModel. All logic lives in the ViewModel, domain, or data layer. Compose code should contain zero business logic, zero data transformation, and minimal side effects.
@@ -162,7 +176,7 @@ fun Modifier.roundedBackground(color: Color, radius: Dp) =
 
 ## Design System & Slot APIs
 
-The design system lives in `:core:design-system` and contains reusable Compose components, colors, theme, and typography.
+The design system lives in `app/designsystem` + `app/theme` (not a Gradle module) and contains reusable Compose components, colors, theme, and typography.
 
 Use slot APIs (passing `@Composable` lambdas) primarily for design system components that need flexible content areas:
 
@@ -218,12 +232,12 @@ Use meaningful `contentDescription` on all interactive or informational visual e
 ```kotlin
 Icon(
     imageVector = Icons.Default.Delete,
-    contentDescription = stringResource(R.string.cd_delete_note)
+    contentDescription = stringResource(Res.string.cd_delete_note)
 )
 
 Image(
-    painter = painterResource(R.drawable.profile),
-    contentDescription = stringResource(R.string.cd_profile_picture)
+    painter = painterResource(Res.drawable.profile),
+    contentDescription = stringResource(Res.string.cd_profile_picture)
 )
 ```
 

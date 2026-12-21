@@ -6,6 +6,19 @@ description: |
 
 # Android / KMP Error Handling
 
+
+## SetListSync status (read first)
+
+**This pattern is NOT adopted yet** — it is the target for a planned cleanup. Today the codebase uses `kotlin.Result` + `runCatching` in user use cases (`LoginUserUseCase`, `CreateUserUseCase`) with `throw Exception("Incorrect password.")` and hardcoded English messages surfaced as `error: String?` in the UI state; other repositories simply return values or throw. Remote calls (`DeezerApi`, `GetSongBpmApi`) have no `safeCall`.
+
+How to work with it:
+- **Don't introduce a partial second system.** Until the migration is decided, new code follows the existing conventions, with one hard rule: **no new hardcoded user-facing strings in domain/data/ViewModels** — use a small enum/sealed type for expected failures (e.g. `InvalidCredentials`, `EmailAlreadyUsed`) that the Screen maps to `stringResource(Res.string.…)` (EN + FR).
+- **Naming clash**: a custom `Result` in the same code as `kotlin.Result` is confusing. When adopting, pick a distinct name (e.g. `DataResult`) or fully replace `kotlin.Result` in the touched layer in one go.
+- **Migration order that makes sense**: (1) auth/user use cases (also fixes the plain-text password work), (2) `SongCatalogRepository` / Ktor calls with `safeCall`, (3) the rest only if useful. Room repositories rarely need it.
+- Adaptations when applying the code below in this KMP project: put the types in `core/domain/common/`; `BuildConfig.BASE_URL` does not exist (Android-only) — use a constant/`ApiConfig`; replace `R.string.*` with `Res.string.*` and `UiText.StringResource` with a wrapper around `org.jetbrains.compose.resources.StringResource`; `UnresolvedAddressException` is JVM/Native-specific → catch platform-neutral `IOException`-like types or the generic `Exception` (always rethrow `CancellationException`).
+- Domain exceptions currently carry messages; do not rely on `exception.message` for UI.
+
+
 ## Result Wrapper (`core:domain`)
 
 A generic, typed Result that works across all layers — data, domain, presentation, validation, anywhere a function can succeed or fail with a typed error.

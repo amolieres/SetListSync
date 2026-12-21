@@ -5,6 +5,28 @@ description: |
 ---
  
 # Android / KMP Dependency Injection (Koin)
+
+
+## SetListSync specifics (read first)
+
+The skill's per-feature/per-layer modules do **not** apply. The project has **five Koin modules**, all in `composeApp/src/commonMain/.../common/di/`:
+
+| Module | File | Content |
+|---|---|---|
+| `platformModule` | `expect val` in `platformModule.kt`, `actual` in android/ios/jvm | Room database + DataStore (platform builders in `common/util`) |
+| `networkModule` | `networkModule.kt` | `HttpClient` (ContentNegotiation + Logging), `DeezerApi`, `GetSongBpmApi`, `SongCatalogRepository` |
+| `repositoryModule` | `repositoryModule.kt` | DAOs from `SetListSyncDatabase` + `single<XxxRepository> { XxxRepositoryImpl(get()) }` |
+| `useCaseModule` | `useCaseModule.kt` | one `factory { XxxUseCase(get(), …) }` per use case, grouped by area |
+| `viewModelModule` | `viewModelModule.kt` | one `viewModel { XxxViewModel(get(), …) }` per screen |
+
+- **Assembly is in the shared `App()` composable** (`App.kt`) via `KoinApplication(configuration = koinConfiguration { koinAppDeclaration?.invoke(this); modules(platformModule, networkModule, repositoryModule, useCaseModule, viewModelModule) })` — not in an Android `Application` class. Android passes `androidContext(...)` through the `koinAppDeclaration` parameter from `MainActivity`; iOS/desktop pass nothing.
+- Existing registrations use the **lambda form with positional `get()`**. That is fragile when two constructor parameters have the same type, and it breaks silently at runtime (not compile time) when a constructor changes. For **new** registrations prefer `factoryOf(::XxxUseCase)` / `viewModelOf(::XxxViewModel)` / `singleOf(::XxxRepositoryImpl) { bind<XxxRepository>() }` (same `org.koin.core.module.dsl` package already imported); use the lambda form only when you need a factory method or a qualifier. Don't mass-migrate unless asked.
+- ViewModels that read route arguments take `SavedStateHandle` as a constructor parameter — Koin Compose Navigation supplies it.
+- Always run a screen (or a Koin check test) after changing a constructor: a missing binding only fails when the screen opens.
+- Inject in Root composables with `val viewModel: XxxViewModel = koinViewModel()`; never pass a ViewModel down.
+- Checklist for a new use case / screen: add the use case to `useCaseModule` → add the ViewModel to `viewModelModule` → if a new repository interface: `repositoryModule` (+ DAO if Room) and a `Fake` in `commonTest`.
+
+The generic guidance below remains valid for naming and scoping.
  
 ## Principles
  
