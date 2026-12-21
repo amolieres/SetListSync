@@ -36,7 +36,7 @@ Only `:composeApp`, `:shared`, `:androidApp` are included in `settings.gradle.kt
 
 iOS: open `iosApp/` in Xcode. To check iOS compilation from the CLI: `./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64`.
 
-Gradle 9.4.1 (wrapper), daemon JVM 21 (`gradle/gradle-daemon-jvm.properties`), configuration cache and build cache enabled.
+Gradle 9.6.0 (wrapper, required by AGP 9.5), daemon JVM 21 (`gradle/gradle-daemon-jvm.properties`), configuration cache and build cache enabled.
 
 ### Local setup gotchas
 
@@ -110,7 +110,7 @@ All strings in `composeApp/src/commonMain/composeResources/values/strings.xml` (
 
 ## Dependency Versions
 
-Everything is centralized in `gradle/libs.versions.toml` (no hardcoded versions in build files). Current: Kotlin 2.3.20, KSP 2.3.2, AGP 9.1.0 (new `com.android.kotlin.multiplatform.library` plugin, `kotlin { android { } }` block), Compose Multiplatform 1.10.3 (Material3 1.9.0), Room 2.8.4 + sqlite-bundled 2.6.2, DataStore 1.2.1, Koin 4.2.1, Ktor 3.4.2, Coroutines 1.10.2, Serialization 1.11.0, Lifecycle 2.10.0, `sh.calvin.reorderable` 3.0.0. compileSdk/targetSdk 36, minSdk 24, JVM target 11.
+Everything is centralized in `gradle/libs.versions.toml` (no hardcoded versions in build files). Current (bumped 2026-12-21): Kotlin 2.3.20, KSP 2.3.16, AGP 9.5.3 (new `com.android.kotlin.multiplatform.library` plugin, `kotlin { android { } }` block), Compose Multiplatform 1.13.0 (Material3 1.13.0, hot-reload 1.3.0), Room 2.8.5 + sqlite-bundled 2.7.1, DataStore 1.3.0, Koin 4.2.2, Ktor 3.6.3, Coroutines 1.11.0, Serialization 1.13.0, Lifecycle 2.11.0, `sh.calvin.reorderable` 3.1.0. compileSdk 37.2 (`android-compileSdk` + `android-compileSdkMinor`; Compose 1.13 requires ≥ 37.1), targetSdk 36, minSdk 24, JVM target 11.
 
 ## Skills (`.claude/skills/`)
 
