@@ -63,7 +63,7 @@ Managing setlists in a band often means juggling spreadsheets, PDFs, chat messag
 - 🟢 App theme — custom Material 3 color scheme & typography + extractable design system (`app/designsystem/`)
 - 🟢 App icon — launcher icon for Android, iOS, Desktop
 - 🟢 PDF exporter — dependency-free generator in `commonMain` (`core/export/SetlistPdfGenerator`), per-platform `PdfFileSharer`
-- 🟠 Printer management
+- ⚪️ Printer management (follow-up — printing is possible today via the share sheet)
 
 
 ### 🔜 Phase 2 – Live Sync Mode (Online)
