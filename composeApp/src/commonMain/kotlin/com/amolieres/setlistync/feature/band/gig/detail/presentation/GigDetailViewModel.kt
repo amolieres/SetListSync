@@ -135,6 +135,12 @@ class GigDetailViewModel(
                 deleteGig(gigId)
                 _event.emit(GigDetailEvent.NavigateBack)
             }
+            GigDetailUiEvent.OnExportClicked -> {
+                val document = _uiState.value.toSetlistDocument()
+                if (document.totalSongs > 0) {
+                    viewModelScope.launch { _event.emit(GigDetailEvent.ExportSetlist(document)) }
+                }
+            }
             is GigDetailUiEvent.OnAddSongsClicked -> openAddSongsSheet(event.setId)
             GigDetailUiEvent.OnAddSongsDismissed ->
                 _uiState.update { it.copy(addingSongsToSetId = null) }

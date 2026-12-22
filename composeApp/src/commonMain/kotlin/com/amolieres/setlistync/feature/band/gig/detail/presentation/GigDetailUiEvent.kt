@@ -6,6 +6,7 @@ sealed interface GigDetailUiEvent {
     data object OnToggleEditing : GigDetailUiEvent
     data object OnEditGigInfoClicked : GigDetailUiEvent
     data object OnDeleteGigClicked : GigDetailUiEvent
+    data object OnExportClicked : GigDetailUiEvent
     // Setlist — per-set operations
     data class OnAddSongsClicked(val setId: String) : GigDetailUiEvent
     data object OnAddSongsDismissed : GigDetailUiEvent

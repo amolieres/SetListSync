@@ -7,6 +7,8 @@ import com.amolieres.setlistync.common.util.createDataStore
 import com.amolieres.setlistync.common.util.getRoomDatabase
 import com.amolieres.setlistync.core.data.local.SetListSyncDatabase
 import com.amolieres.setlistync.common.util.getDatabaseBuilder
+import com.amolieres.setlistync.core.export.PdfFileSharer
+import com.amolieres.setlistync.common.util.AndroidPdfFileSharer
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -19,4 +21,5 @@ actual val platformModule: Module
             val context: Context = get()
             createDataStore(context)
         }
+        single<PdfFileSharer> { AndroidPdfFileSharer(get()) }
     }
