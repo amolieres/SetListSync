@@ -25,7 +25,7 @@ Managing setlists in a band often means juggling spreadsheets, PDFs, chat messag
   - Band info: name, email, Instagram / Facebook / TikTok URLs, musical genres
   - Dedicated edit screen (`BandEditScreen`) separate from detail view
 - 🟢 Manage **band members** (add, edit, delete — with roles: bass, guitar, vocals, drums…)
-- 🟢 Manage **settings** (DataStore session wired, settings screen UI in progress)
+- 🟢 Manage **settings** (notation FR/EN, logout, delete account)
 - 🟢 Manage **songs** (per band)
   - Fields: title, original artist, duration (min/sec), key/tonality, BPM
   - `SongKey` enum — 30 standard keys (15 major + 15 minor, circle of fifths)
@@ -54,11 +54,11 @@ Managing setlists in a band often means juggling spreadsheets, PDFs, chat messag
   - Current song highlighted, upcoming songs visible at a glance
 
 #### Technical Stack
-- 🟢 Local database — Room (Android, iOS, Desktop) — v3 (migration v2→v3 applied)
-- 🟢 User session — DataStore (current user ID, password hash, notation preference FR/EN)
+- 🟢 Local database — Room (Android, iOS, Desktop) — v6 (hand-written migrations, schemas exported to `composeApp/schemas/`)
+- 🟢 User session — DataStore (current user ID, password, notation preference FR/EN)
 - 🟢 Reactive architecture — Kotlin Flows throughout (Room → Repository → UseCase → ViewModel → UI)
 - 🟢 HTTP client — Ktor (OkHttp/Android, Darwin/iOS, Java/Desktop) with ContentNegotiation + Kotlinx Serialization
-- 🟢 ViewModel unit tests — `BandDetailViewModelTest`, `BandEditViewModelTest` (commonTest)
+- 🟢 Unit tests (`commonTest`, `kotlin.test` + hand-written fakes) — user auth, main, settings, band detail/edit/members, songs, song detail, gig detail/edit, PDF/PNG export
 - 🟢 Internationalization (FR/EN) — all strings centralized in `composeResources/values/strings.xml`, French translation in `values-fr/strings.xml`
 - 🟢 App theme — custom Material 3 color scheme & typography + extractable design system (`app/designsystem/`)
 - 🟢 App icon — launcher icon for Android, iOS, Desktop
@@ -127,17 +127,17 @@ Make planning smarter:
 | Area | Status | Notes |
 |------|--------|-------|
 | Architecture (Clean Arch + MVVM + Koin DI) | 🟢 Done | All layers in place |
-| Room database (entities, DAOs, migrations) | 🟢 Done | v3 — Band, BandMember, User, Song, Gig, SetList entities |
-| DataStore (user session) | 🟢 Done | userId, password hash, notation preference |
+| Room database (entities, DAOs, migrations) | 🟢 Done | v6 — User, Band, BandMember, Song, SongNote, Gig entities (a gig's sets are stored as JSON in `GigEntity.sets`) |
+| DataStore (user session) | 🟢 Done | userId, password, notation preference |
 | User feature | 🟢 Done | Full CRUD |
 | Band feature — create | 🟢 Done | 3-step screen: name + genres, social URLs, members |
 | Band feature — detail & delete | 🟢 Done | Info header (email, genres, social), delete with confirm dialog |
 | Band feature — edit | 🟢 Done | Dedicated `BandEditScreen` / `BandEditViewModel` |
 | Band members feature | 🟢 Done | Add, edit, delete with roles (guitar, bass, vocals, drums…) |
 | Navigation (Compose Navigation) | 🟢 Done | All band screens wired: Main → Creation, Detail, Edit, Members |
-| ViewModel unit tests | 🟢 Done | `BandDetailViewModelTest`, `BandEditViewModelTest` |
+| ViewModel unit tests | 🟢 Done | Main, Settings, User auth, Band detail/edit/members, Songs, Song detail, Gig detail/edit (`./gradlew :composeApp:jvmTest`) |
 | i18n (FR/EN) | 🟢 Done | All strings in `composeResources/values/strings.xml` (EN) + `values-fr/strings.xml` (FR) |
-| Settings feature | 🟢 Done | DataStore wired, screen UI pending |
+| Settings feature | 🟢 Done | Notation FR/EN, logout, delete account |
 | App theme (Material 3) | 🟢 Done | Custom color scheme & typography + design system in `app/designsystem/` (dimensions, reusable components) |
 | App icon | 🟢 Done | Launcher icon for Android, iOS, Desktop |
 | Song feature | 🟢 Done | Full CRUD per band — `BandSongsScreen` (list with `SongItem` cards), `BandSongDetailScreen` (add/edit), Deezer search, GetSongBPM auto-fill, `SongKey` enum (30 keys, FR/EN display via `NoteNotation`), song count in band list |
@@ -165,67 +165,35 @@ Because every band deserves clean setlists and perfect sync on stage.
 
 ---
 
+### Local setup
+
+- Create `composeApp/src/commonMain/kotlin/com/amolieres/setlistync/core/network/ApiConfig.kt` (git-ignored) by copying `ApiConfig.kt.example` from the same folder, and put your free [GetSongBPM API key](https://getsongbpm.com/api) in it. Without this file the project does not compile.
+- `local.properties` must contain `sdk.dir` (Android SDK path).
+
 ### Build and Run Android Application
 
-To build and run the development version of the Android app, use the run configuration from the run widget
-in your IDE’s toolbar or build it directly from the terminal:
-- on macOS/Linux
-  ```shell
-  ./gradlew :composeApp:assembleDebug
-  ```
-- on Windows
-  ```shell
-  .\gradlew.bat :composeApp:assembleDebug
-  ```
+```shell
+./gradlew :androidApp:installDebug   # install on a device / emulator
+./gradlew :androidApp:assembleDebug  # build only
+```
 
 ### Build and Run Desktop (JVM) Application
 
-To build and run the development version of the desktop app, use the run configuration from the run widget
-in your IDE’s toolbar or run it directly from the terminal:
-- on macOS/Linux
-  ```shell
-  ./gradlew :composeApp:run
-  ```
-- on Windows
-  ```shell
-  .\gradlew.bat :composeApp:run
-  ```
+```shell
+./gradlew :composeApp:run
+```
 
-### Build and Run Server
+### Run the tests
 
-To build and run the development version of the server, use the run configuration from the run widget
-in your IDE’s toolbar or run it directly from the terminal:
-- on macOS/Linux
-  ```shell
-  ./gradlew :server:run
-  ```
-- on Windows
-  ```shell
-  .\gradlew.bat :server:run
-  ```
+```shell
+./gradlew :composeApp:jvmTest
+```
 
-### Build and Run Web Application
+### Server (Phase 2, not started)
 
-To build and run the development version of the web app, use the run configuration from the run widget
-in your IDE's toolbar or run it directly from the terminal:
-- for the Wasm target (faster, modern browsers):
-  - on macOS/Linux
-    ```shell
-    ./gradlew :composeApp:wasmJsBrowserDevelopmentRun
-    ```
-  - on Windows
-    ```shell
-    .\gradlew.bat :composeApp:wasmJsBrowserDevelopmentRun
-    ```
-- for the JS target (slower, supports older browsers):
-  - on macOS/Linux
-    ```shell
-    ./gradlew :composeApp:jsBrowserDevelopmentRun
-    ```
-  - on Windows
-    ```shell
-    .\gradlew.bat :composeApp:jsBrowserDevelopmentRun
-    ```
+`server/` is a Ktor "hello world" stub. It is **not included in `settings.gradle.kts`** yet: add `include(":server")` before `./gradlew :server:run` works.
+
+> There is no Web target in `composeApp` (only `shared` still declares js/wasmJs).
 
 ### Build and Run iOS Application
 
