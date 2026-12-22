@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 SetListSync is a collaborative setlist manager for bands built with Kotlin Multiplatform (KMP + Compose Multiplatform). Package root: `com.amolieres.setlistync`.
 
-- **Phase 1 (local, offline manager)** — almost complete: users, bands, members, songs (Deezer + GetSongBPM enrichment), gigs with multiple sets, drag-and-drop reorder, FR/EN. Remaining: member-specific song notes (domain/DAO exist, no UI), image export and printer management (branch `feat/export-setlist`). PDF export is done: `core/export/SetlistPdfGenerator` (dependency-free, commonMain) + per-platform `PdfFileSharer` (share sheet on Android/iOS, save dialog on desktop), triggered from `GigDetailScreen`.
+- **Phase 1 (local, offline manager)** — almost complete: users, bands, members, songs (Deezer + GetSongBPM enrichment), gigs with multiple sets, drag-and-drop reorder, FR/EN. Remaining: member-specific song notes (domain/DAO exist, no UI), printer management. PDF and image (PNG) export are done: `core/export/SetlistLayout` (shared page layout as `DrawOp`s), `SetlistPdfGenerator` (dependency-free PDF writer, commonMain), `SetlistImageRenderer` (Compose `ImageBitmap` + `expect fun ImageBitmap.encodePng()`) and per-platform `ExportFileSharer` (share sheet on Android/iOS, save dialog on desktop), triggered from a PDF/Image menu in `GigDetailScreen`.
 - **Phase 2 (live sync, backend)** and **Phase 3 (AI setlist builder)** — not started. `server/` is a Ktor "hello world".
 
 `README.md` holds the roadmap and the feature status table; keep it in sync when a feature lands.
@@ -97,7 +97,7 @@ All strings in `composeApp/src/commonMain/composeResources/values/strings.xml` (
 
 ## Testing
 
-`composeApp/src/commonTest` — `kotlin.test` + `kotlinx-coroutines-test`, hand-written fakes in `fake/` (no mocking lib, no Turbine, no JUnit5). Base class `feature/BaseViewModelTest`. Covered: User auth, Band detail/edit/members, Songs, SongDetail, GigDetail, PDF generator + document mapper. **Not covered**: `GigEditViewModel`, `MainViewModel`, `SettingsViewModel`, repositories, DAOs, migrations. Run with `./gradlew :composeApp:jvmTest`. Add a fake in `fake/` whenever a new repository interface is created.
+`composeApp/src/commonTest` — `kotlin.test` + `kotlinx-coroutines-test`, hand-written fakes in `fake/` (no mocking lib, no Turbine, no JUnit5). Base class `feature/BaseViewModelTest`. Covered: User auth, Band detail/edit/members, Songs, SongDetail, GigDetail, PDF generator, layout, document mapper, PNG renderer (jvmTest). **Not covered**: `GigEditViewModel`, `MainViewModel`, `SettingsViewModel`, repositories, DAOs, migrations. Run with `./gradlew :composeApp:jvmTest`. Add a fake in `fake/` whenever a new repository interface is created.
 
 ## Known issues / debt (as of 2026-12)
 

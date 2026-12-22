@@ -6,8 +6,8 @@ import com.amolieres.setlistync.common.util.createDataStore
 import com.amolieres.setlistync.common.util.getRoomDatabase
 import com.amolieres.setlistync.core.data.local.SetListSyncDatabase
 import com.amolieres.setlistync.common.util.getDatabaseBuilder
-import com.amolieres.setlistync.core.export.PdfFileSharer
-import com.amolieres.setlistync.common.util.IosPdfFileSharer
+import com.amolieres.setlistync.core.export.ExportFileSharer
+import com.amolieres.setlistync.common.util.IosExportFileSharer
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -19,5 +19,5 @@ actual val platformModule: Module
         single<DataStore<Preferences>> {
             createDataStore()
         }
-        single<PdfFileSharer> { IosPdfFileSharer() }
+        single<ExportFileSharer> { IosExportFileSharer() }
     }

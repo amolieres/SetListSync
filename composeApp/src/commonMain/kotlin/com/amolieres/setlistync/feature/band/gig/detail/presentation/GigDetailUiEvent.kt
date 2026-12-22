@@ -1,12 +1,13 @@
 package com.amolieres.setlistync.feature.band.gig.detail.presentation
 
 import com.amolieres.setlistync.core.domain.song.model.SongId
+import com.amolieres.setlistync.core.export.ExportFormat
 
 sealed interface GigDetailUiEvent {
     data object OnToggleEditing : GigDetailUiEvent
     data object OnEditGigInfoClicked : GigDetailUiEvent
     data object OnDeleteGigClicked : GigDetailUiEvent
-    data object OnExportClicked : GigDetailUiEvent
+    data class OnExportClicked(val format: ExportFormat) : GigDetailUiEvent
     // Setlist — per-set operations
     data class OnAddSongsClicked(val setId: String) : GigDetailUiEvent
     data object OnAddSongsDismissed : GigDetailUiEvent

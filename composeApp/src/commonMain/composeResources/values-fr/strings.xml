@@ -96,7 +96,9 @@
     <string name="gig_setlist_empty">Aucun morceau dans la setlist.</string>
     <string name="gig_add_songs">Ajouter des morceaux</string>
     <string name="gig_action_edit">Modifier les infos du concert</string>
-    <string name="gig_action_export">Exporter la setlist (PDF)</string>
+    <string name="gig_action_export">Exporter la setlist</string>
+    <string name="gig_export_pdf">PDF</string>
+    <string name="gig_export_image">Image (PNG)</string>
     <string name="gig_export_error">Impossible d'exporter la setlist. Veuillez réessayer.</string>
     <string name="gig_summary_no_venue">Pas de lieu</string>
     <string name="gig_edit_cd_delete">Supprimer le concert</string>

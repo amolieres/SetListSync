@@ -2,7 +2,7 @@
 
 package com.amolieres.setlistync.common.util
 
-import com.amolieres.setlistync.core.export.PdfFileSharer
+import com.amolieres.setlistync.core.export.ExportFileSharer
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -24,10 +24,10 @@ import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 import platform.UIKit.popoverPresentationController
 
-/** Writes the PDF to the temp directory and presents the system share sheet. */
-class IosPdfFileSharer : PdfFileSharer {
+/** Writes the exported file to the temp directory and presents the system share sheet. */
+class IosExportFileSharer : ExportFileSharer {
 
-    override suspend fun share(fileName: String, bytes: ByteArray) {
+    override suspend fun share(fileName: String, mimeType: String, bytes: ByteArray) {
         withContext(Dispatchers.Main) {
             val path = NSTemporaryDirectory() + fileName
             deletePreviousExports()
@@ -54,13 +54,13 @@ class IosPdfFileSharer : PdfFileSharer {
         }
     }
 
-    /** Drops PDFs left over from previous exports so the temp directory doesn't grow. */
+    /** Drops exports left over from previous exports so the temp directory doesn't grow. */
     private fun deletePreviousExports() {
         val manager = NSFileManager.defaultManager
         val directory = NSTemporaryDirectory()
         manager.contentsOfDirectoryAtPath(directory, error = null)
             ?.filterIsInstance<String>()
-            ?.filter { it.startsWith("setlist_") && it.endsWith(".pdf") }
+            ?.filter { it.startsWith("setlist_") && (it.endsWith(".pdf") || it.endsWith(".png")) }
             ?.forEach { manager.removeItemAtPath(directory + it, error = null) }
     }
 

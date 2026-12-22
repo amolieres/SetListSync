@@ -15,6 +15,7 @@ import com.amolieres.setlistync.core.domain.song.model.Song
 import com.amolieres.setlistync.core.domain.song.model.SongId
 import com.amolieres.setlistync.core.domain.song.model.SongKey
 import com.amolieres.setlistync.core.domain.song.usecase.ObserveSongsUseCase
+import com.amolieres.setlistync.core.export.ExportFormat
 import com.amolieres.setlistync.fake.FakeGigRepository
 import com.amolieres.setlistync.fake.FakeSongRepository
 import com.amolieres.setlistync.fake.FakeUserPreferencesRepository
@@ -150,7 +151,7 @@ class GigDetailViewModelTest {
         collectEvents(events)
         advanceUntilIdle()
 
-        viewModel.onScreenEvent(GigDetailUiEvent.OnExportClicked)
+        viewModel.onScreenEvent(GigDetailUiEvent.OnExportClicked(ExportFormat.Pdf))
         advanceUntilIdle()
 
         val export = assertIs<GigDetailEvent.ExportSetlist>(events.single())
@@ -171,10 +172,24 @@ class GigDetailViewModelTest {
         collectEvents(events)
         advanceUntilIdle()
 
-        viewModel.onScreenEvent(GigDetailUiEvent.OnExportClicked)
+        viewModel.onScreenEvent(GigDetailUiEvent.OnExportClicked(ExportFormat.Pdf))
         advanceUntilIdle()
 
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `export click forwards the requested format`() = runTest(testDispatcher) {
+        givenGig(sets = listOf(GigSet("set1", orderedSongIds = listOf(creep.id))))
+        val events = mutableListOf<GigDetailEvent>()
+        collectUiState()
+        collectEvents(events)
+        advanceUntilIdle()
+
+        viewModel.onScreenEvent(GigDetailUiEvent.OnExportClicked(ExportFormat.Image))
+        advanceUntilIdle()
+
+        assertEquals(ExportFormat.Image, assertIs<GigDetailEvent.ExportSetlist>(events.single()).format)
     }
 
     // ── Navigation / editing mode ────────────────────────────────────────────
