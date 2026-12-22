@@ -1,6 +1,7 @@
 package com.amolieres.setlistync.feature.band.gig.detail.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,8 +44,10 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +56,7 @@ import com.amolieres.setlistync.app.designsystem.AppDimens
 import com.amolieres.setlistync.app.designsystem.components.AppCenteredLoader
 import com.amolieres.setlistync.app.designsystem.components.AppEditModeActionRow
 import com.amolieres.setlistync.core.domain.song.model.Song
+import com.amolieres.setlistync.core.export.ExportFormat
 import com.amolieres.setlistync.core.export.SetlistDocument
 import com.amolieres.setlistync.core.util.formatSetlistDuration
 import com.amolieres.setlistync.feature.band.gig.detail.presentation.GigDetailEvent
@@ -68,6 +74,8 @@ import setlistsync.composeapp.generated.resources.action_done
 import setlistsync.composeapp.generated.resources.action_save
 import setlistsync.composeapp.generated.resources.gig_action_edit
 import setlistsync.composeapp.generated.resources.gig_action_export
+import setlistsync.composeapp.generated.resources.gig_export_image
+import setlistsync.composeapp.generated.resources.gig_export_pdf
 import setlistsync.composeapp.generated.resources.gig_add_set
 import setlistsync.composeapp.generated.resources.gig_add_songs
 import setlistsync.composeapp.generated.resources.gig_delete_confirm_message
@@ -93,7 +101,7 @@ fun GigDetailScreen(
     onScreenEvent: (GigDetailUiEvent) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToEditGig: () -> Unit = {},
-    onExportSetlist: (SetlistDocument) -> Unit = {},
+    onExportSetlist: (SetlistDocument, ExportFormat) -> Unit = { _, _ -> },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     LaunchedEffect(eventFlow) {
@@ -101,12 +109,13 @@ fun GigDetailScreen(
             when (event) {
                 GigDetailEvent.NavigateBack -> onNavigateBack()
                 GigDetailEvent.NavigateToEditGig -> onNavigateToEditGig()
-                is GigDetailEvent.ExportSetlist -> onExportSetlist(event.document)
+                is GigDetailEvent.ExportSetlist -> onExportSetlist(event.document, event.format)
             }
         }
     }
 
     val showDeleteConfirmDialog = remember { mutableStateOf(false) }
+    var showExportMenu by remember { mutableStateOf(false) }
 
     // Flat local list for optimistic drag-to-reorder visual feedback.
     // Each entry is (setId, Song).
@@ -262,11 +271,32 @@ fun GigDetailScreen(
                 },
                 actions = {
                     if (uiState.sets.any { it.songs.isNotEmpty() }) {
-                        IconButton(onClick = { onScreenEvent(GigDetailUiEvent.OnExportClicked) }) {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = stringResource(Res.string.gig_action_export)
-                            )
+                        Box {
+                            IconButton(onClick = { showExportMenu = true }) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = stringResource(Res.string.gig_action_export)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showExportMenu,
+                                onDismissRequest = { showExportMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.gig_export_pdf)) },
+                                    onClick = {
+                                        showExportMenu = false
+                                        onScreenEvent(GigDetailUiEvent.OnExportClicked(ExportFormat.Pdf))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.gig_export_image)) },
+                                    onClick = {
+                                        showExportMenu = false
+                                        onScreenEvent(GigDetailUiEvent.OnExportClicked(ExportFormat.Image))
+                                    }
+                                )
+                            }
                         }
                     }
                     IconButton(onClick = { onScreenEvent(GigDetailUiEvent.OnToggleEditing) }) {

@@ -87,3 +87,43 @@ class SetlistPdfGeneratorTest {
         assertEquals("setlist_Le_Bataclan_Paris_2026-12-22.pdf", name)
     }
 }
+
+class SetlistLayoutTest {
+
+    private val labels = SetlistPdfLabels(untitled = "Setlist", songs = "Songs", setTitle = { "Set $it" })
+
+    private fun longDocument(): SetlistDocument {
+        val songs = (1..80).map { SetlistDocument.Song("Song $it", "Artist", "Am", 120, 200) }
+        return SetlistDocument("Venue", "2026-12-22", listOf(SetlistDocument.Set(1, null, 16000, songs)), 16000)
+    }
+
+    @Test
+    fun `paginated layout splits a long setlist over several A4 pages`() {
+        val pages = layoutSetlist(longDocument(), labels, paginate = true)
+
+        assertTrue(pages.size > 1)
+        assertTrue(pages.all { it.height == PAGE_HEIGHT })
+    }
+
+    @Test
+    fun `unpaginated layout fits everything on one tall page`() {
+        val page = layoutSetlist(longDocument(), labels, paginate = false).single()
+
+        assertTrue(page.height > PAGE_HEIGHT)
+        val texts = page.ops.filterIsInstance<DrawOp.Text>().map { it.text }
+        assertTrue("Song 1" in texts && "Song 80" in texts)
+    }
+
+    @Test
+    fun `larger width factor truncates long titles earlier`() {
+        val doc = SetlistDocument(
+            "Venue", "2026-12-22",
+            listOf(SetlistDocument.Set(1, null, 200, listOf(SetlistDocument.Song("Un titre vraiment très long ".repeat(4), null, "Am", 120, 200)))),
+            200
+        )
+        fun title(factor: Float) = layoutSetlist(doc, labels, paginate = false, widthFactor = factor).single()
+            .ops.filterIsInstance<DrawOp.Text>().first { it.text.startsWith("Un titre") }.text
+
+        assertTrue(title(1.3f).length < title(1f).length)
+    }
+}
