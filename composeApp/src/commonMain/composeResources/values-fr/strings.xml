@@ -96,6 +96,7 @@
     <string name="gig_setlist_empty">Aucun morceau dans la setlist.</string>
     <string name="gig_add_songs">Ajouter des morceaux</string>
     <string name="gig_action_edit">Modifier les infos du concert</string>
+    <string name="gig_action_export">Exporter la setlist (PDF)</string>
     <string name="gig_summary_no_venue">Pas de lieu</string>
     <string name="gig_edit_cd_delete">Supprimer le concert</string>
     <string name="gig_delete_confirm_message">Voulez-vous supprimer ce concert ?</string>

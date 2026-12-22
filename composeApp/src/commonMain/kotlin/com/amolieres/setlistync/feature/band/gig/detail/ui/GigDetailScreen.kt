@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,6 +49,7 @@ import com.amolieres.setlistync.app.designsystem.AppDimens
 import com.amolieres.setlistync.app.designsystem.components.AppCenteredLoader
 import com.amolieres.setlistync.app.designsystem.components.AppEditModeActionRow
 import com.amolieres.setlistync.core.domain.song.model.Song
+import com.amolieres.setlistync.core.export.SetlistDocument
 import com.amolieres.setlistync.core.util.formatSetlistDuration
 import com.amolieres.setlistync.feature.band.gig.detail.presentation.GigDetailEvent
 import com.amolieres.setlistync.feature.band.gig.detail.presentation.GigDetailUiEvent
@@ -63,6 +65,7 @@ import setlistsync.composeapp.generated.resources.action_confirm
 import setlistsync.composeapp.generated.resources.action_done
 import setlistsync.composeapp.generated.resources.action_save
 import setlistsync.composeapp.generated.resources.gig_action_edit
+import setlistsync.composeapp.generated.resources.gig_action_export
 import setlistsync.composeapp.generated.resources.gig_add_set
 import setlistsync.composeapp.generated.resources.gig_add_songs
 import setlistsync.composeapp.generated.resources.gig_delete_confirm_message
@@ -87,13 +90,15 @@ fun GigDetailScreen(
     eventFlow: Flow<GigDetailEvent>,
     onScreenEvent: (GigDetailUiEvent) -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToEditGig: () -> Unit = {}
+    onNavigateToEditGig: () -> Unit = {},
+    onExportSetlist: (SetlistDocument) -> Unit = {}
 ) {
     LaunchedEffect(eventFlow) {
         eventFlow.collect { event ->
             when (event) {
                 GigDetailEvent.NavigateBack -> onNavigateBack()
                 GigDetailEvent.NavigateToEditGig -> onNavigateToEditGig()
+                is GigDetailEvent.ExportSetlist -> onExportSetlist(event.document)
             }
         }
     }
@@ -252,6 +257,14 @@ fun GigDetailScreen(
                     }
                 },
                 actions = {
+                    if (uiState.sets.any { it.songs.isNotEmpty() }) {
+                        IconButton(onClick = { onScreenEvent(GigDetailUiEvent.OnExportClicked) }) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = stringResource(Res.string.gig_action_export)
+                            )
+                        }
+                    }
                     IconButton(onClick = { onScreenEvent(GigDetailUiEvent.OnToggleEditing) }) {
                         if (uiState.isEditing) {
                             Icon(
