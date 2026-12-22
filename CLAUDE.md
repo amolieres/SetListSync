@@ -97,7 +97,7 @@ All strings in `composeApp/src/commonMain/composeResources/values/strings.xml` (
 
 ## Testing
 
-`composeApp/src/commonTest` — `kotlin.test` + `kotlinx-coroutines-test`, hand-written fakes in `fake/` (no mocking lib, no Turbine, no JUnit5). Base class `feature/BaseViewModelTest`. Covered: User auth, Band detail/edit/members, Songs, SongDetail. **Not covered**: `GigDetailViewModel`, `GigEditViewModel`, `MainViewModel`, `SettingsViewModel`, repositories, DAOs, migrations. Run with `./gradlew :composeApp:jvmTest`. Add a fake in `fake/` whenever a new repository interface is created.
+`composeApp/src/commonTest` — `kotlin.test` + `kotlinx-coroutines-test`, hand-written fakes in `fake/` (no mocking lib, no Turbine, no JUnit5). Base class `feature/BaseViewModelTest`. Covered: User auth, Band detail/edit/members, Songs, SongDetail, GigDetail, PDF generator + document mapper. **Not covered**: `GigEditViewModel`, `MainViewModel`, `SettingsViewModel`, repositories, DAOs, migrations. Run with `./gradlew :composeApp:jvmTest`. Add a fake in `fake/` whenever a new repository interface is created.
 
 ## Known issues / debt (as of 2026-12)
 
