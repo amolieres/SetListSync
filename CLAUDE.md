@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 SetListSync is a collaborative setlist manager for bands built with Kotlin Multiplatform (KMP + Compose Multiplatform). Package root: `com.amolieres.setlistync`.
 
-- **Phase 1 (local, offline manager)** — almost complete: users, bands, members, songs (Deezer + GetSongBPM enrichment), gigs with multiple sets, drag-and-drop reorder, FR/EN. Remaining: member-specific song notes (domain/DAO exist, no UI), PDF/image export (branch `feat/export-setlist`, README only so far).
+- **Phase 1 (local, offline manager)** — almost complete: users, bands, members, songs (Deezer + GetSongBPM enrichment), gigs with multiple sets, drag-and-drop reorder, FR/EN. Remaining: member-specific song notes (domain/DAO exist, no UI), image export and printer management (branch `feat/export-setlist`). PDF export is done: `core/export/SetlistPdfGenerator` (dependency-free, commonMain) + per-platform `PdfFileSharer` (share sheet on Android/iOS, save dialog on desktop), triggered from `GigDetailScreen`.
 - **Phase 2 (live sync, backend)** and **Phase 3 (AI setlist builder)** — not started. `server/` is a Ktor "hello world".
 
 `README.md` holds the roadmap and the feature status table; keep it in sync when a feature lands.

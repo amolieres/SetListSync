@@ -17,6 +17,8 @@ class AndroidPdfFileSharer(private val context: Context) : PdfFileSharer {
     override suspend fun share(fileName: String, bytes: ByteArray) {
         val uri = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+            // Drop previous exports so the cache doesn't grow.
+            dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, fileName).apply { writeBytes(bytes) }
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }

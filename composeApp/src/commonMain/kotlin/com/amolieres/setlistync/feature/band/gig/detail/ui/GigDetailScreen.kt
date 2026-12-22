@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -91,7 +93,8 @@ fun GigDetailScreen(
     onScreenEvent: (GigDetailUiEvent) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToEditGig: () -> Unit = {},
-    onExportSetlist: (SetlistDocument) -> Unit = {}
+    onExportSetlist: (SetlistDocument) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     LaunchedEffect(eventFlow) {
         eventFlow.collect { event ->
@@ -225,6 +228,7 @@ fun GigDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {

@@ -1,8 +1,10 @@
 package com.amolieres.setlistync.feature.band.gig.detail.ui
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.amolieres.setlistync.core.export.PdfFileSharer
 import com.amolieres.setlistync.core.export.SetlistPdfGenerator
@@ -16,6 +18,7 @@ import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import setlistsync.composeapp.generated.resources.Res
+import setlistsync.composeapp.generated.resources.gig_export_error
 import setlistsync.composeapp.generated.resources.gig_set_default_title
 import setlistsync.composeapp.generated.resources.gig_setlist_section
 import setlistsync.composeapp.generated.resources.gig_stats_songs
@@ -28,6 +31,7 @@ fun GigDetailRoot(
     val viewModel: GigDetailViewModel = koinViewModel()
     val pdfFileSharer: PdfFileSharer = koinInject()
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val uiState by viewModel.uiState.collectAsState()
     GigDetailScreen(
         uiState = uiState,
@@ -35,6 +39,7 @@ fun GigDetailRoot(
         onScreenEvent = viewModel::onScreenEvent,
         onNavigateBack = onNavigateBack,
         onNavigateToEditGig = { onNavigateToEditGig(viewModel.bandId, viewModel.gigId) },
+        snackbarHostState = snackbarHostState,
         onExportSetlist = { document ->
             scope.launch {
                 try {
@@ -53,7 +58,7 @@ fun GigDetailRoot(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    // No error-reporting channel on this screen yet (see android-error-handling skill).
+                    snackbarHostState.showSnackbar(getString(Res.string.gig_export_error))
                 }
             }
         }

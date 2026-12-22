@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.create
@@ -29,6 +30,7 @@ class IosPdfFileSharer : PdfFileSharer {
     override suspend fun share(fileName: String, bytes: ByteArray) {
         withContext(Dispatchers.Main) {
             val path = NSTemporaryDirectory() + fileName
+            deletePreviousExports()
             val data = bytes.usePinned {
                 NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong())
             }
@@ -50,6 +52,16 @@ class IosPdfFileSharer : PdfFileSharer {
             }
             presenter.presentViewController(controller, animated = true, completion = null)
         }
+    }
+
+    /** Drops PDFs left over from previous exports so the temp directory doesn't grow. */
+    private fun deletePreviousExports() {
+        val manager = NSFileManager.defaultManager
+        val directory = NSTemporaryDirectory()
+        manager.contentsOfDirectoryAtPath(directory, error = null)
+            ?.filterIsInstance<String>()
+            ?.filter { it.startsWith("setlist_") && it.endsWith(".pdf") }
+            ?.forEach { manager.removeItemAtPath(directory + it, error = null) }
     }
 
     private fun topViewController(): UIViewController? {
