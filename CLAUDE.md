@@ -40,7 +40,7 @@ Gradle 9.6.0 (wrapper, required by AGP 9.5), daemon JVM 21 (`gradle/gradle-daemo
 
 ### Local setup gotchas
 
-- **`core/network/ApiConfig.kt` is git-ignored but required** (`GetSongBpmApi` imports it). A fresh clone does not compile until you create it:
+- **`core/network/ApiConfig.kt` is git-ignored but required** (`GetSongBpmApi` imports it). A fresh clone does not compile until you copy `ApiConfig.kt.example` (same folder) to `ApiConfig.kt` and fill in the key:
   ```kotlin
   package com.amolieres.setlistync.core.network
   object ApiConfig { const val GET_SONG_BPM_API_KEY = "<key from https://getsongbpm.com/api>" }
@@ -97,14 +97,11 @@ All strings in `composeApp/src/commonMain/composeResources/values/strings.xml` (
 
 ## Testing
 
-`composeApp/src/commonTest` — `kotlin.test` + `kotlinx-coroutines-test`, hand-written fakes in `fake/` (no mocking lib, no Turbine, no JUnit5). Base class `feature/BaseViewModelTest`. Covered: User auth, Band detail/edit/members, Songs, SongDetail, GigDetail, PDF generator, layout, document mapper, PNG renderer (jvmTest). **Not covered**: `GigEditViewModel`, `MainViewModel`, `SettingsViewModel`, repositories, DAOs, migrations. Run with `./gradlew :composeApp:jvmTest`. Add a fake in `fake/` whenever a new repository interface is created.
+`composeApp/src/commonTest` — `kotlin.test` + `kotlinx-coroutines-test`, hand-written fakes in `fake/` (no mocking lib, no Turbine, no JUnit5). Base class `feature/BaseViewModelTest`. Covered: User auth, Main, Settings, Band detail/edit/members, Songs, SongDetail, GigDetail, GigEdit, PDF generator, layout, document mapper, PNG renderer (jvmTest), log redaction. **Not covered**: repositories, DAOs, migrations. Run with `./gradlew :composeApp:jvmTest`. Add a fake in `fake/` whenever a new repository interface is created.
 
 ## Known issues / debt (as of 2026-12)
 
 - **Passwords are stored and compared in clear text** (`CreateUserUseCase` has a `TODO: Need to hash password ASAP`; field is even named `passwordHash`). Also persisted in DataStore.
-- `ApiConfig.kt` git-ignored without template (see above).
-- `README.md` was found out of date on: Room version (says v3, is v6), "SetList entities", Web run instructions, server run instructions, test list.
-- `HttpClient` `Logging` is `LogLevel.ALL` in `networkModule`, which logs request URLs including the GetSongBPM `api_key` query parameter.
 - Errors are modelled with `kotlin.Result` + `Exception(message)` and hardcoded English strings, not typed errors.
 - `settings.gradle.kts` lists neither `:server` nor a Web target.
 
