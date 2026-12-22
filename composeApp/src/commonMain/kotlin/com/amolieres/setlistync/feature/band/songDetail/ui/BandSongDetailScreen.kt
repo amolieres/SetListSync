@@ -114,7 +114,7 @@ fun BandSongDetailScreen(
                                     modifier = Modifier.clickable {
                                         onScreenEvent(BandSongDetailUiEvent.OnSearchResultSelected(result))
                                     },
-                                    headlineContent = { Text(result.title) },
+                                    content = { Text(result.title) },
                                     supportingContent = {
                                         Text("${result.artist}  ·  ${result.durationSeconds.formatDuration()}")
                                     }

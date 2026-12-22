@@ -1,233 +1,108 @@
 ---
 name: android-testing
 description: |
-  Testing patterns for Android/KMP - ViewModel unit tests with JUnit5, Turbine, AssertK, UnconfinedTestDispatcher, fake repositories, SavedStateHandle, and Compose UI tests. Use this skill whenever writing or reviewing tests for ViewModels, repositories, use cases, or Compose screens. Trigger on phrases like "write a test", "unit test the ViewModel", "test a repository", "Turbine", "fake repository", "UnconfinedTestDispatcher", "runTest", "ComposeTestRule", or "JUnit5".
+  Testing conventions for SetListSync (KMP commonTest) - ViewModel unit tests with kotlin.test, kotlinx-coroutines-test, StandardTestDispatcher, hand-written fake repositories, SavedStateHandle, plus guidance for optional Turbine/AssertK and Compose UI tests. Use this skill whenever writing or reviewing tests for ViewModels, use cases, repositories or Compose screens. Trigger on phrases like "write a test", "unit test the ViewModel", "test a repository", "fake repository", "runTest", "BaseViewModelTest", "Turbine", or "ComposeTestRule".
 ---
- 
-# Android / KMP Testing
- 
-## Stack
- 
+
+# SetListSync Testing
+
+## Stack (what is actually configured)
+
 | Concern | Library |
 |---|---|
-| Test framework | JUnit5 |
-| Assertions | AssertK |
-| Flow / StateFlow testing | Turbine |
-| Coroutine testing | `kotlinx-coroutines-test` + `UnconfinedTestDispatcher` |
-| UI testing | `ComposeTestRule` |
- 
----
- 
-## ViewModel Unit Tests
- 
-### Setup
- 
-```kotlin
-class NoteListViewModelTest {
-    private val testDispatcher = UnconfinedTestDispatcher()
- 
-    @BeforeEach
-    fun setUp() {
-        Dispatchers.setMain(testDispatcher)
-    }
- 
-    @AfterEach
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
-}
-```
- 
-### Testing State with Turbine
- 
-```kotlin
-@Test
-fun `loading notes emits notes in state`() = runTest {
-    val repo = FakeNoteRepository()
-    val viewModel = NoteListViewModel(repo)
- 
-    viewModel.state.test {
-        viewModel.onAction(NoteListAction.OnRefreshClick)
-        assertThat(awaitItem().isLoading).isTrue()
-        assertThat(awaitItem().notes).isNotEmpty()
-    }
-}
-```
- 
-### Testing Events (one-time side effects)
- 
-```kotlin
-@Test
-fun `clicking note sends NavigateToDetail event`() = runTest {
-    val viewModel = NoteListViewModel(FakeNoteRepository())
- 
-    viewModel.events.test {
-        viewModel.onAction(NoteListAction.OnNoteClick("123"))
-        assertThat(awaitItem()).isEqualTo(NoteListEvent.NavigateToDetail("123"))
-    }
-}
-```
- 
----
- 
-## Fake Repositories
- 
-Prefer **fakes** (not mocks) for repository dependencies. A fake is a simple in-memory implementation:
- 
-```kotlin
-class FakeNoteRepository : NoteRepository {
-    private val notes = mutableListOf<Note>()
-    var shouldReturnError = false
- 
-    override suspend fun getNotes(): Result<List<Note>, DataError.Local> {
-        return if (shouldReturnError) Result.Error(DataError.Local.UNKNOWN)
-        else Result.Success(notes.toList())
-    }
- 
-    override suspend fun insertNote(note: Note): EmptyResult<DataError.Local> {
-        notes.add(note)
-        return Result.Success(Unit)
-    }
-}
-```
- 
----
- 
-## SavedStateHandle in Tests
- 
-Instantiate it directly — no mocking needed:
- 
-```kotlin
-val savedStateHandle = SavedStateHandle(mapOf("noteId" to "123"))
-val viewModel = NoteEditorViewModel(savedStateHandle, FakeNoteRepository())
-```
- 
----
- 
-## When to Inject Dispatchers
- 
-Only inject `CoroutineDispatcher` into a class when:
-1. It dispatches to a non-main dispatcher (e.g., `IO`), AND
-2. That class is directly unit-tested.
- 
-ViewModels that only use `viewModelScope` do not need injected dispatchers. Use `Dispatchers.setMain()` in tests instead.
- 
-If a non-ViewModel class uses `withContext(Dispatchers.IO)` and is unit-tested, inject the dispatcher:
- 
-```kotlin
-class ImageCompressor(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
-    suspend fun compress(bytes: ByteArray): ByteArray = withContext(ioDispatcher) { ... }
-}
- 
-// In test:
-val compressor = ImageCompressor(ioDispatcher = UnconfinedTestDispatcher())
-```
- 
----
- 
-## Integration and E2E Tests
+| Framework + assertions | `kotlin.test` (`@Test`, `@BeforeTest`, `@AfterTest`, `assertEquals`, `assertTrue`, `assertNull`…) |
+| Coroutines | `kotlinx-coroutines-test` (`runTest`, `StandardTestDispatcher`, `Dispatchers.setMain`) |
+| Doubles | hand-written **fakes** in `composeApp/src/commonTest/kotlin/…/fake/` — no mocking library |
+| DI tests | `koin-test` is on the classpath |
 
-Write integration tests where database/network interactions are non-trivial. Write E2E tests for complex user flows using `ComposeTestRule`:
+Tests live in **`commonTest`** so they run on every target; run them with `./gradlew :composeApp:jvmTest` (fast). This is why **JUnit5 is not used** (JVM-only). Turbine and AssertK are multiplatform and *could* be added to `commonTest.dependencies` via the version catalog, but are **not adopted** — don't write tests that import them unless you also add them in the same change and the user agrees.
+
+Existing coverage: user auth, band detail/edit/members, songs, song detail, one use-case flow. **Gaps:** `GigDetailViewModel`, `GigEditViewModel`, `MainViewModel`, `SettingsViewModel`, repository impls, DAOs, Room migrations.
+
+## ViewModel tests
+
+Dominant pattern (used by most existing tests): a `StandardTestDispatcher` set as Main in `@BeforeTest` / reset in `@AfterTest`, `runTest(testDispatcher)`, and small helpers that collect `uiState` / `event` in `backgroundScope` so the cold flows are active. `feature/BaseViewModelTest` factors the dispatcher setup out (only `UserAuthViewModelTest` uses it so far) — extend it for new tests rather than copying the boilerplate again.
 
 ```kotlin
-@get:Rule
-val composeTestRule = createComposeRule()
+@OptIn(ExperimentalCoroutinesApi::class)
+class BandDetailViewModelTest {
+    private val testScheduler = TestCoroutineScheduler()
+    private val testDispatcher = StandardTestDispatcher(testScheduler)
 
-@Test
-fun noteList_displaysNotes_afterLoad() {
-    composeTestRule.setContent {
-        NoteListScreen(
-            state = NoteListState(notes = listOf(NoteUi("1", "Hello", "Mar 15"))),
-            onAction = {}
+    private val fakeRepo = FakeBandRepository()
+    private val fakeSongRepo = FakeSongRepository()
+    private val fakeGigRepo = FakeGigRepository()
+    private val bandId = "band-1"
+
+    private val viewModel by lazy {                       // lazy: seed fakes before init runs
+        BandDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("bandId" to bandId)),   // no mocking needed
+            observeBand = ObserveBandUseCase(fakeRepo),
+            deleteBand = DeleteBandUseCase(fakeRepo),
+            observeSongs = ObserveSongsUseCase(fakeSongRepo),
+            observeGigs = ObserveGigsForBandUseCase(fakeGigRepo),
+            deleteGig = DeleteGigUseCase(fakeGigRepo)
         )
     }
-    composeTestRule.onNodeWithText("Hello").assertIsDisplayed()
+
+    @BeforeTest fun setUp() { Dispatchers.setMain(testDispatcher) }
+    @AfterTest fun tearDown() { Dispatchers.resetMain() }
+
+    private fun TestScope.collectUiState() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+    }
+    private fun TestScope.collectEvents(sink: MutableList<BandDetailEvent>) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.event.collect { sink.add(it) } }
+    }
+
+    @Test
+    fun `when band emits, state has band and isLoading false`() = runTest(testDispatcher) {
+        collectUiState()
+        fakeRepo.bandFlow.value = Band(id = bandId, name = "Test Band")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals("Test Band", viewModel.uiState.value.band?.name)
+    }
 }
 ```
 
----
+Guidelines:
+- The VM's `event` is a `MutableSharedFlow` **without replay** — start collecting **before** triggering the action, otherwise the event is lost.
+- `uiState` built with `stateIn(WhileSubscribed)` only runs while collected: subscribe (`launch { viewModel.uiState.collect {} }` or `uiState.first { … }`) before asserting.
+- Instantiate use cases with the fakes (`ObserveBandUseCase(fakeRepo)`); don't fake use cases.
+- Test user-visible behaviour: state after a `UiEvent`, events emitted, fake side effects (`fakeGigRepo.deletedGigId`).
+- One behaviour per test, backtick names.
 
-## Robot Pattern (Complex UI / E2E Tests)
+## Fakes
 
-For complex end-to-end or multi-step UI tests, use the **Robot Pattern** to separate test intent from Compose interactions. A robot encapsulates all `composeTestRule` interactions for a screen, keeping tests readable and DRY.
-
-### Structure
-
-Every robot function returns `this` so calls can be chained like a builder:
+One fake per repository interface in `commonTest/.../fake/` (`FakeBandRepository`, `FakeGigRepository`, `FakeSongRepository`, `FakeSongNoteRepository`, `FakeSongCatalogRepository`, `FakeUserPreferencesRepository`; a `FakeUserRepository` also sits under `core/data/user`). In-memory map + a `MutableStateFlow` for `observe*` methods, public knobs for failures/inspection:
 
 ```kotlin
-// Robot class — owns all UI interactions for the screen
-class NoteListRobot(private val composeTestRule: ComposeContentTestRule) {
-
-    fun setContent(
-        state: NoteListState,
-        onAction: (NoteListAction) -> Unit = {}
-    ) = apply {
-        composeTestRule.setContent {
-            NoteListScreen(state = state, onAction = onAction)
-        }
-    }
-
-    fun assertNoteVisible(title: String) = apply {
-        composeTestRule.onNodeWithText(title).assertIsDisplayed()
-    }
-
-    fun clickNote(title: String) = apply {
-        composeTestRule.onNodeWithText(title).performClick()
-    }
-
-    fun assertEmptyState() = apply {
-        composeTestRule.onNodeWithTag("empty_state").assertIsDisplayed()
-    }
+class FakeGigRepository : GigRepository {
+    private val gigs = mutableMapOf<String, Gig>()
+    val gigsFlow = MutableStateFlow<List<Gig>>(emptyList())
+    var deletedGigId: String? = null
+    override suspend fun addGig(gig: Gig) { gigs[gig.id] = gig; gigsFlow.value = gigs.values.toList() }
+    override fun observeGigsByBandId(bandId: String): Flow<List<Gig>> = gigsFlow
+    /* … */
 }
 ```
 
-### Usage in Tests
+**Whenever a repository interface is added or changed, update its fake in the same change** — otherwise `commonTest` stops compiling (it has happened: `build: fix TU compile`).
 
-```kotlin
-class NoteListScreenTest {
-    @get:Rule
-    val composeTestRule = createComposeRule()
+## Dispatchers
 
-    private val robot by lazy { NoteListRobot(composeTestRule) }
+ViewModels use `viewModelScope` → just `Dispatchers.setMain(...)` (done by `BaseViewModelTest`). Only inject a `CoroutineDispatcher` into a non-ViewModel class that switches to `Dispatchers.IO` *and* is unit-tested (a `DispatcherProvider` interface exists in `common/util`).
 
-    @Test
-    fun displaysNotes_afterLoad() {
-        robot
-            .setContent(NoteListState(notes = listOf(NoteUi("1", "Hello", "Mar 15"))))
-            .assertNoteVisible("Hello")
-    }
+## Not yet set up (propose before doing)
 
-    @Test
-    fun showsEmptyState_whenNoNotes() {
-        robot
-            .setContent(NoteListState(notes = emptyList()))
-            .assertEmptyState()
-    }
+- **Room/DAO/migration tests**: need an in-memory builder per platform (`androidUnitTest`, `jvmTest`); worth adding for `MIGRATION_2_3…5_6` given the hand-written SQL.
+- **Compose UI tests**: Compose Multiplatform `compose.uiTest` (`runComposeUiTest`) would work in `jvmTest`/`commonTest`; the Screen/Root split makes Screens testable with plain `UiState` + `onScreenEvent = {}` + `eventFlow = emptyFlow()`. Use a Robot class only once a screen has ≥ 3 UI tests.
+- **CI**: no CI yet; tests are only run locally.
 
-    @Test
-    fun clickingNote_triggersAction() {
-        var clickedId: String? = null
-        robot
-            .setContent(
-                state = NoteListState(notes = listOf(NoteUi("1", "Hello", "Mar 15"))),
-                onAction = { if (it is NoteListAction.OnNoteClick) clickedId = it.noteId }
-            )
-            .assertNoteVisible("Hello")
-            .clickNote("Hello")
-    }
-}
-```
+## What to test
 
-**When to use:** Apply the robot pattern when a screen has 3+ UI test cases, when multiple tests share the same setup/assertion sequences, or when testing complex multi-step user flows (e.g., fill form → submit → assert result).
- 
----
- 
-## What to Test
- 
-- Unit-test every ViewModel and any non-trivial domain/data logic.
-- Unit-test any logic that is likely to change.
-- Use fakes over mocks where possible — fakes are simpler and catch more real bugs.
-- Write integration tests where DB/network interactions are non-trivial.
-- Write E2E Compose tests for critical user flows.
-- Use the robot pattern for complex UI/E2E tests with multiple test cases or shared interaction sequences.
+- Every ViewModel (state transitions, effects, validation) and every use case with real logic (`ComputeGigDurationUseCase`, import-sets-from-gig, reorder…).
+- Repository mappers with non-trivial conversion (`GigEntity.sets` JSON ↔ `GigSet`).
+- Prefer fakes over mocks; don't test Compose layout trivia.

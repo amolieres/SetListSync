@@ -1,274 +1,145 @@
 ---
 name: android-presentation-mvi
 description: |
-  MVI presentation layer for Android/KMP - State, Action, Event, ViewModel, Root/Screen composable split, UI models, UiText error mapping, and process death with SavedStateHandle. Use this skill whenever creating or reviewing a ViewModel, defining screen state, actions, or events, structuring composables, mapping errors to UI strings, or handling process death. Trigger on phrases like "add a ViewModel", "create a screen", "MVI", "state", "action", "event", "screen composable", "UiText", "SavedStateHandle", "ObserveAsEvents", or "UI model".
+  Presentation layer conventions for SetListSync (KMP, MVVM/MVI-style unidirectional flow) - UiState, UiEvent (user actions), Event (one-time effects), ViewModel, Root/Screen composable split, UI models, user-facing error text, and route arguments with SavedStateHandle. Use this skill whenever creating or reviewing a ViewModel, defining screen state, UI events or one-time events, structuring Root/Screen composables, mapping errors to UI strings, or handling process death. Trigger on phrases like "add a ViewModel", "create a screen", "MVI", "UiState", "UiEvent", "state", "event", "screen composable", "UiText", "SavedStateHandle", or "UI model".
 ---
- 
-# Android / KMP Presentation Layer (MVI)
- 
-## Overview
- 
-Every screen has:
-1. **State** — a single data class holding all UI state fields.
-2. **Action** (Intent) — a sealed interface of all user-triggered actions.
-3. **Event** — a sealed interface of one-time side effects (navigation, snackbar).
-4. **ViewModel** — holds `StateFlow<State>`, processes `Action`, emits `Event` via `Channel`.
- 
----
- 
-## State
- 
+
+# SetListSync Presentation Layer
+
+Unidirectional data flow: the ViewModel exposes one `StateFlow<UiState>`, receives user actions through one function, and emits one-time effects on a separate flow. **Follow the naming below, which differs from the generic MVI skill (`Action` → `UiEvent`).**
+
+## Files per screen
+
+In `feature/<feature>/presentation/`:
+
+| File | Content |
+|---|---|
+| `XxxRoute.kt` | `@Serializable` object / data class (see **android-navigation**) |
+| `XxxUiState.kt` | single `data class` with defaults, may expose derived `val`s (e.g. `isFormValid`) |
+| `XxxUiEvent.kt` | `sealed interface` of **user actions** (`FirstNameChanged`, `Submit`, `OnGigClicked(gigId)`…) |
+| `XxxEvent.kt` | `sealed interface` of **one-time effects** (`NavigateBack`, `NavigateToGigDetail(gigId)`, `OnSubmitSuccess(user)`) |
+| `XxxViewModel.kt` | state + `onScreenEvent(UiEvent)` + `event: SharedFlow<Event>` |
+
+In `feature/<feature>/ui/`: `XxxRoot.kt`, `XxxScreen.kt`, plus sub-components, and the feature's `…NavGraph.kt`.
+
 ```kotlin
-data class NoteListState(
-    val notes: List<NoteUi> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: UiText? = null
-)
-```
- 
-Always update state with `.update { }` — never replace the entire flow:
-```kotlin
-_state.update { it.copy(isLoading = true) }
-```
- 
----
- 
-## Action (Intent)
- 
-```kotlin
-sealed interface NoteListAction {
-    data object OnRefreshClick : NoteListAction
-    data class OnNoteClick(val noteId: String) : NoteListAction
-    data class OnDeleteNote(val noteId: String) : NoteListAction
+sealed interface BandDetailUiEvent {                 // user actions
+    data object OnToggleEditing : BandDetailUiEvent
+    data class OnGigClicked(val gigId: String) : BandDetailUiEvent
+}
+sealed interface BandDetailEvent {                   // one-time effects
+    data object NavigateBack : BandDetailEvent
+    data class NavigateToGigDetail(val gigId: String) : BandDetailEvent
 }
 ```
- 
----
- 
-## Event (one-time side effects)
- 
-```kotlin
-sealed interface NoteListEvent {
-    data class NavigateToDetail(val noteId: String) : NoteListEvent
-    data class ShowSnackbar(val message: UiText) : NoteListEvent
-}
-```
- 
----
- 
+
+Naming of user actions: `On<Thing><Clicked|Changed>` in band screens, `<Field>Changed`/`Submit` in forms — pick the style of the surrounding feature. Prefer `data object` for parameterless cases in new code (existing files use plain `object`).
+
 ## ViewModel
- 
+
 ```kotlin
-class NoteListViewModel(
-    private val noteRepository: NoteRepository
+class XxxViewModel(
+    savedStateHandle: SavedStateHandle,          // only when the route has arguments
+    private val doSomething: DoSomethingUseCase  // use cases, not repositories or DAOs
 ) : ViewModel() {
- 
-    private val _state = MutableStateFlow(NoteListState())
-    val state = _state.asStateFlow()
- 
-    private val _events = Channel<NoteListEvent>()
-    val events = _events.receiveAsFlow()
- 
-    fun onAction(action: NoteListAction) {
-        when (action) {
-            is NoteListAction.OnRefreshClick -> loadNotes()
-            is NoteListAction.OnNoteClick -> {
-                viewModelScope.launch {
-                    _events.send(NoteListEvent.NavigateToDetail(action.noteId))
-                }
-            }
-        }
-    }
- 
-    private fun loadNotes() {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
-            noteRepository.getNotes()
-                .onSuccess { notes ->
-                    _state.update { it.copy(notes = notes.map { it.toNoteUi() }, isLoading = false) }
-                }
-                .onFailure { error ->
-                    _state.update { it.copy(isLoading = false) }
-                    _events.send(NoteListEvent.ShowSnackbar(error.toUiText()))
-                }
-        }
-    }
-}
-```
- 
----
- 
-## Coroutine Dispatchers
- 
-**Do not inject** unless the class is unit-tested and dispatches to a non-main dispatcher. For ViewModel tests, use `Dispatchers.setMain(UnconfinedTestDispatcher())` in test setup.
- 
-For blocking code that doesn't support suspension, wrap it:
-```kotlin
-suspend fun compressImage(bytes: ByteArray): ByteArray = withContext(Dispatchers.IO) {
-    // blocking compression logic
-}
-```
- 
-Only inject `CoroutineDispatcher` when:
-1. The class dispatches to a non-main dispatcher (e.g., `IO`), AND
-2. That class is directly unit-tested.
- 
----
- 
-## Mapping Errors to UI Strings
 
-`UiText` (`core:presentation`) wraps strings that originate from — or could originate from — a string resource:
+    val bandId: String = checkNotNull(savedStateHandle.get<String>("bandId"))  // key = route property name
 
-```kotlin
-sealed interface UiText {
-    data class DynamicString(val value: String) : UiText
-    class StringResource(val id: Int, val args: Array<Any> = emptyArray()) : UiText
+    private val _event = MutableSharedFlow<XxxEvent>()
+    val event: SharedFlow<XxxEvent> = _event.asSharedFlow()
+
+    val uiState: StateFlow<XxxUiState> = combine(observeA(bandId), observeB(bandId), _viewState) { a, b, view ->
+        XxxUiState(isLoading = false, a = a, b = b, isEditing = view.isEditing)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), XxxUiState())
+
+    fun onScreenEvent(event: XxxUiEvent) { when (event) { /* … */ } }
 }
 ```
 
-**When to use `UiText`:** For any string that comes from a string resource, could be localized, or might be either a resource or a dynamic value depending on context (e.g., error messages that map to `R.string.*`).
+Rules:
+- Depend on **use cases** (`core/domain/*/usecase`), never on repositories/DAOs directly.
+- Two common shapes: (a) `MutableStateFlow<UiState>` updated with `.update { it.copy(…) }` (user, settings forms); (b) `combine(observeX…, private _viewState).stateIn(...)` when the screen mostly mirrors Room flows (band detail). Use (b) for reactive data, (a) for forms. Never replace the whole state object.
+- Route arguments come from `SavedStateHandle` (Navigation fills it from the route class); expose `val <arg>` if the Root needs it for callbacks.
+- Emit effects with `viewModelScope.launch { _event.emit(...) }`. Keep effects for navigation / one-shot UI; everything else is state.
+- Use `viewModelScope` directly — don't inject dispatchers into ViewModels.
+- Long-running actions: set a loading flag in state, reset it in all outcomes.
 
-**When to use plain `String`:** For values that are always dynamic and never come from resources — e.g., a user's name, a formatted date, a currency amount. These should be exposed as `String` directly in the state or UI model.
+## Root / Screen split
 
-```kotlin
-// UiText — error message that maps to a string resource
-data class NoteListState(
-    val error: UiText? = null
-)
-
-// Plain String — always dynamic, never a resource
-data class NoteUi(
-    val authorName: String,
-    val formattedDate: String
-)
-```
-
-Define `DataError.toUiText()` extension functions in `core:presentation` (or feature `presentation`) that map error enums to `UiText.StringResource`.
- 
----
- 
-## UI Model (Presentation Model)
- 
-When a domain model needs UI-specific formatting (dates, units, currency), create a dedicated UI model in the presentation layer:
- 
-```kotlin
-data class NoteUi(
-    val id: String,
-    val title: String,
-    val formattedDate: String  // e.g. "Mar 15, 2026"
-)
- 
-fun Note.toNoteUi(): NoteUi = NoteUi(
-    id = id,
-    title = title,
-    formattedDate = date.format(...)
-)
-```
- 
-UI models are always suffixed with `Ui` (e.g., `NoteUi`, `TodoItemUi`).
- 
----
- 
-## Composable Structure
-
-Both the Root and Screen composable live in the **same file** (e.g., `NoteListScreen.kt`).
-
-### Root Composable (suffixed `Root`)
-
-Receives the ViewModel (via `koinViewModel()`) and any callbacks needed for navigation. Observes events. Passes state and `onAction` down.
-
-### Screen Composable (suffixed `Screen`)
-
-Receives only `state` and `onAction`. No ViewModel reference. Can be previewed independently.
+**Separate files** in this project (`XxxRoot.kt`, `XxxScreen.kt`).
 
 ```kotlin
-// NoteListScreen.kt — Root + Screen in a single file
-
+// XxxRoot.kt — only place that knows the ViewModel and navigation callbacks
 @Composable
-fun NoteListRoot(
-    onNavigateToDetail: (String) -> Unit,
-    viewModel: NoteListViewModel = koinViewModel()
+fun BandDetailRoot(
+    onNavigateBack: () -> Unit,
+    onNavigateToMembers: (String) -> Unit
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-
-    ObserveAsEvents(viewModel.events) { event ->
-        when (event) {
-            is NoteListEvent.NavigateToDetail -> onNavigateToDetail(event.noteId)
-            is NoteListEvent.ShowSnackbar -> { /* show snackbar */ }
-        }
-    }
-
-    NoteListScreen(
-        state = state,
-        onAction = viewModel::onAction
+    val viewModel: BandDetailViewModel = koinViewModel()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()   // new code; existing Roots use collectAsState()
+    BandDetailScreen(
+        uiState = uiState,
+        eventFlow = viewModel.event,
+        onScreenEvent = viewModel::onScreenEvent,
+        onNavigateBack = onNavigateBack,
+        onNavigateToMembers = { onNavigateToMembers(viewModel.bandId) }
     )
 }
 
+// XxxScreen.kt — stateless, previewable
 @Composable
-fun NoteListScreen(
-    state: NoteListState,
-    onAction: (NoteListAction) -> Unit
-) { ... }
-
-@Preview
-@Composable
-private fun NoteListScreenPreview() {
-    NoteListScreen(state = NoteListState(), onAction = {})
-}
-```
- 
----
- 
-## Process Death
- 
-When a screen involves complex forms or critical user input, restore essential fields using `SavedStateHandle`:
- 
-```kotlin
-class NoteEditorViewModel(
-    private val savedStateHandle: SavedStateHandle,
-    private val noteRepository: NoteRepository
-) : ViewModel() {
-    private val _state = MutableStateFlow(
-        NoteEditorState(
-            title = savedStateHandle["title"] ?: "",
-            body = savedStateHandle["body"] ?: ""
-        )
-    )
- 
-    fun onAction(action: NoteEditorAction) {
-        when (action) {
-            is NoteEditorAction.OnTitleChange -> {
-                savedStateHandle["title"] = action.title
-                _state.update { it.copy(title = action.title) }
+fun BandDetailScreen(
+    uiState: BandDetailUiState,
+    eventFlow: Flow<BandDetailEvent>,
+    onScreenEvent: (BandDetailUiEvent) -> Unit,
+    onNavigateBack: () -> Unit,
+    onNavigateToMembers: () -> Unit
+) {
+    LaunchedEffect(eventFlow) {
+        eventFlow.collect { event ->
+            when (event) {
+                BandDetailEvent.NavigateBack -> onNavigateBack()
+                BandDetailEvent.NavigateToMembers -> onNavigateToMembers()
             }
         }
     }
+    /* UI */
 }
 ```
- 
-Only save what truly matters after process death — not the entire state.
- 
----
- 
-## Naming Conventions
- 
+
+Conventions: the Screen receives the event `Flow` and collects it in a `LaunchedEffect` (this is the project's pattern — there is no `ObserveAsEvents` helper); previews pass `eventFlow = emptyFlow()`. Navigation lambdas given to the Screen are argument-free; the Root binds the ids.
+Use `collectAsStateWithLifecycle()` (dependency `lifecycle-runtime-compose` is already present) for new Roots; migrating the 11 existing `collectAsState()` calls is a separate cleanup.
+
+## UI models
+
+Only create a `XxxUi` model when a domain model needs UI-specific formatting. Most screens today put domain models (`Band`, `Gig`, `Song`) directly in the state — acceptable; formatting helpers live in `core/util` (`DurationFormatter`) or are computed in the state's derived `val`s. Notation-dependent display (FR Do/Ré/Mi vs EN C/D/E) goes through `NoteNotation` / `SongKey`.
+
+## User-facing text and errors
+
+**Rule for new code: no hardcoded user-facing strings.** Text lives in `composeResources/values/strings.xml` (EN) + `values-fr/strings.xml` (FR) and is read with `stringResource(Res.string.x)` in composables.
+
+Current reality: ViewModels/use cases still put raw English strings in `error: String?` (`UserAuthViewModel`, `LoginUserUseCase`, `CreateUserUseCase`). Fixing it is a tracked cleanup. Until then, when touching such code, prefer exposing a small error type/enum in the state and mapping it to `stringResource` in the Screen, rather than adding more `String` messages. If a `UiText` wrapper is introduced, it should wrap `org.jetbrains.compose.resources.StringResource` (not Android `R.string` ids).
+
+## Process death
+
+Route arguments already survive via `SavedStateHandle`. For long forms (song detail, gig edit) persist only essential fields in `savedStateHandle`, not the whole state. Note this app targets desktop/iOS too, where process death is not an Android-style concern — don't add it speculatively.
+
+## Naming
+
 | Thing | Convention | Example |
 |---|---|---|
-| ViewModel | `<Screen>ViewModel` | `NoteListViewModel` |
-| State | `<Screen>State` | `NoteListState` |
-| Action | `<Screen>Action` | `NoteListAction` |
-| Event | `<Screen>Event` | `NoteListEvent` |
-| Root composable | `<Screen>Root` | `NoteListRoot` |
-| Screen composable | `<Screen>Screen` | `NoteListScreen` |
-| UI model | `<Model>Ui` | `NoteUi`, `TodoItemUi` |
- 
----
- 
-## Checklist: Adding a New Screen
- 
-- [ ] Define `State`, `Action`, `Event` in `feature:presentation`
-- [ ] Implement `ViewModel` in `feature:presentation`
-- [ ] Create `<Screen>Root` composable (holds ViewModel, observes events)
-- [ ] Create `<Screen>Screen` composable (pure state + onAction, previewable)
-- [ ] Map any domain errors to `UiText` via extension functions
-- [ ] Add `SavedStateHandle` for any form fields that must survive process death
+| ViewModel | `<Screen>ViewModel` | `BandDetailViewModel` |
+| State | `<Screen>UiState` | `BandDetailUiState` |
+| User action | `<Screen>UiEvent` | `BandDetailUiEvent` |
+| One-time effect | `<Screen>Event` | `BandDetailEvent` |
+| Route | `<Screen>Route` | `BandDetailRoute` |
+| Root / Screen | `<Screen>Root` / `<Screen>Screen` | `BandDetailRoot` |
+| ViewModel handler | `onScreenEvent(event)` | |
+
+## Checklist: adding a screen
+
+- [ ] `XxxRoute`, `XxxUiState`, `XxxUiEvent`, `XxxEvent`, `XxxViewModel` in `feature/…/presentation`
+- [ ] `XxxRoot` + `XxxScreen` (+ ≥ 1 realistic `@Preview` per meaningful state) in `feature/…/ui`
+- [ ] Register `viewModel` in `viewModelModule` (**android-di-koin**) and the destination in the feature's nav graph (**android-navigation**)
+- [ ] Strings added to both `values/strings.xml` and `values-fr/strings.xml`
+- [ ] ViewModel test with fakes (**android-testing**)

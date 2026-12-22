@@ -1,95 +1,70 @@
 ---
 name: android-module-structure
-description: Module layout, dependency rules, and Gradle convention plugins for Android and Kotlin Multiplatform (KMP) projects. Use this skill whenever setting up a new Android/KMP project, deciding where a new module should live, asking "how should I structure this", creating a new feature module, adding a core submodule, configuring Gradle convention plugins, working with version catalogs, or making any decision about project-level architecture. Trigger on phrases like "set up the project", "add a module", "create a feature", "how should I structure", "project structure", "convention plugin", "build-logic", or "where does X live".
+description: Project layout, package/dependency rules, and (future) modularization guidance for the SetListSync KMP project. Use this skill whenever deciding where a new class, feature, use case or screen should live, adding a Gradle module, touching version catalogs or Gradle config, or asking "how should I structure this", "where does X live", "add a feature", "add a module", "convention plugin". Describes the CURRENT single-module layout first; multi-module/convention-plugin guidance is kept only as a future option.
 ---
- 
-# Android / KMP Module Structure
- 
-## Core Philosophy
- 
-- **Feature-layered modularization**: split by feature first, then by layer within each feature.
-- **Clean Architecture layers**: `presentation` → `domain` ← `data`. Domain is innermost and depends on nothing.
-- **Code lives in a feature module unless it is needed by more than one feature** — then it moves to the appropriate `core` submodule.
-- Features **never depend on each other**. Cross-feature shared data belongs in `core:domain` (domain models) or `core:presentation` (shared composables/UI logic), not in the owning feature.
- 
----
- 
-## Module Layout
- 
-```
-:app
-:build-logic                    ← Gradle convention plugins
-:core:domain                    ← Shared domain models, repository interfaces, error types, Result
-:core:data                      ← Shared data logic, Ktor HttpClient factory, shared DB schemas/DAOs
-:core:presentation              ← Shared UI utilities (ObserveAsEvents, UiText, etc.)
-:core:design-system             ← Reusable Compose components, colors, theme, typography
-:feature:<name>:domain          ← Feature-specific domain models, repo interfaces, error types
-:feature:<name>:data            ← Repo implementations, DTOs, mappers, Room DAOs
-:feature:<name>:presentation    ← ViewModel, screen composables, state, actions, events
-```
- 
-For standalone, self-contained concerns that involve meaningful complexity (multiple classes, configuration, or a non-trivial API surface), create a dedicated module under `:core` (e.g., `:core:location`, `:core:analytics`). Do not create a separate module for a single class or a trivial utility — that belongs in an existing `core` module instead.
 
-A shared Room database is a good candidate for a dedicated `:core:database` module. It contains the `@Database` class, all entity definitions, all DAOs, and migrations. Feature modules that need DB access depend on `:core:database` directly, while features that don't need it remain decoupled.
- 
----
- 
-## Dependency Rules
- 
-| Layer | May depend on |
-|---|---|
-| `presentation` | `domain` (own feature), `core:domain`, `core:presentation`, `core:design-system` |
-| `data` | `domain` (own feature), `core:domain`, `core:data` |
-| `domain` | `core:domain` only — never `data` or `presentation` |
-| `:app` | everything (wires all modules) |
+# SetListSync Project Structure
 
-**Every** layer and module may access `core:domain`.
- 
----
- 
-## Convention Plugins (`:build-logic`)
- 
-Define a convention plugin for every non-trivial Gradle config:
- 
-| Plugin | Purpose |
+## Current state (follow this)
+
+Gradle modules (`settings.gradle.kts`): `:composeApp`, `:shared`, `:androidApp`. `:server` exists on disk but is not included yet (Phase 2). There is **no `:core:*` / `:feature:*` split and no `:build-logic`** — layering is enforced by **packages inside `composeApp`**, under `composeApp/src/commonMain/kotlin/com/amolieres/setlistync/`:
+
+```
+core/domain/<area>/{model,repository,usecase}   areas: user, band (band, members, gigs, sets), song, preferences
+core/data/                                       repository impls, local/ (Room), preferences/ (DataStore), remote/<provider>/ (Ktor + dto)
+core/network/ApiConfig.kt                        git-ignored API keys
+core/util/                                       small pure helpers
+feature/<feature>/presentation/                  ViewModel, UiState, UiEvent, Event, Route
+feature/<feature>/ui/                            Root, Screen, components, NavGraph
+app/navigation|theme|designsystem/               NavHost, Material 3 theme, AppDimens + App* components
+common/di|util/                                  Koin modules, expect/actual platform helpers
+```
+
+Features today: `user`, `main`, `settings`, `band/{creation,detail,edit,members,songs,songDetail,gig/detail,gig/edit}`.
+
+### Dependency rules (packages)
+
+| Package | May import |
 |---|---|
-| `android-application` | App module config (applicationId, versionCode, etc.) |
-| `android-library` | Base Android library config |
-| `android-feature` | Android library + Compose + Koin + shared feature deps bundled |
-| `domain-module` | Pure Kotlin/KMP module, no Android deps |
-| `compose` | Compose compiler + BOM |
-| `koin` | Koin dependency block |
-| `ktor` | Ktor client + serialization |
-| `room` | Room + KSP config |
-| `kotlinx-serialization` | KotlinX Serialization plugin + dep |
- 
-Use **version catalogs** (`libs.versions.toml`) for all dependency and version management. No hardcoded versions in build files.
- 
+| `feature/*/presentation` | `core/domain`, other features' `Route` classes only for navigation |
+| `feature/*/ui` | own `presentation`, `app/designsystem`, `app/theme`, `core/domain` models |
+| `core/data` | `core/domain` |
+| `core/domain` | nothing outside `core/domain` (pure Kotlin, no Room/Ktor/Compose) |
+| `common/di` | everything (wiring only) |
+
+Known violation, do not replicate: `UserPreferencesRepository` interface lives in `core/data/preferences` and is imported by domain use cases. New repository interfaces go in `core/domain/<area>/repository`.
+
+### Where does new code go?
+
+- New domain concept → `core/domain/<area>/model`, interface in `.../repository`, use cases in `.../usecase` (one class per use case, `operator fun invoke`).
+- New persistence → `core/data/local/{entity,dao}` + `core/data/<area>/XxxRepositoryImpl` (see **android-data-layer** for the Room checklist).
+- New external API → `core/data/remote/<provider>/` (`XxxApi` + `dto/`) exposed through a domain repository interface.
+- New screen → `feature/<feature>/{presentation,ui}`; a sub-screen of an existing feature goes in a sub-package (`feature/band/gig/edit`). See **android-presentation-mvi**.
+- Reusable UI → `app/designsystem/components` (prefix `App`). Feature-specific UI stays in the feature's `ui` package.
+- Platform specifics → `expect` in `commonMain/.../common/util|di`, `actual` in `androidMain`/`iosMain`/`jvmMain`.
+- Register everything in Koin (see **android-di-koin**) and add a `Fake…` in `commonTest/.../fake/` for any new repository interface (see **android-testing**).
+
+### Source sets
+
+`composeApp` targets Android (KMP library plugin `com.android.kotlin.multiplatform.library`), iOS (`iosArm64`, `iosSimulatorArm64`, static framework `ComposeApp`) and JVM desktop. **No Web target** (`webMain/` is an unused leftover). Room/DataStore are not available for JS/Wasm. Only `:shared` still declares js/wasmJs.
+
+### Gradle / catalog rules
+
+- All versions and coordinates in `gradle/libs.versions.toml`; never hardcode a version in a `build.gradle.kts`.
+- Room KSP: add the compiler to every `ksp<Target>` configuration (see `composeApp/build.gradle.kts`).
+- Never commit local Artifactory changes in `settings.gradle.kts` or `ApiConfig.kt`.
+
 ---
- 
-## Key Libraries
- 
-| Concern | Library |
-|---|---|
-| DI | Koin |
-| Networking | Ktor Client |
-| Local DB | Room |
-| Preferences | DataStore |
-| Navigation | Compose Navigation (type-safe) |
-| Serialization | KotlinX Serialization (Ktor + Nav routes) |
-| Image loading | Coil |
-| Logging | Kermit |
-| Async | Coroutines + Flow |
-| Background tasks | WorkManager |
-| Secrets | `local.properties` + `BuildConfig` (Android); `BuildKonfig` (KMP) |
-| Testing | JUnit5, Turbine, AssertK, `kotlinx-coroutines-test` |
-| UI testing | `ComposeTestRule` |
- 
----
- 
-## Checklist: Adding a New Feature Module
- 
-- [ ] Create `:feature:<name>:domain`, `:feature:<name>:data`, `:feature:<name>:presentation` modules
-- [ ] Apply appropriate convention plugins to each module (`domain-module`, `android-library`/`android-feature`)
-- [ ] Verify no cross-feature dependencies are introduced
-- [ ] If logic is shared across 2+ features, extract to the appropriate `core` submodule
+
+## Future option: modularization (only when a concrete need appears)
+
+Not planned for Phase 1. Reasonable triggers: Phase 2 server sharing domain models/DTOs with the app (extract to `:shared`), build times, or enforcing boundaries. If/when that happens, the target layout is:
+
+```
+:androidApp / :composeApp (entry points)
+:build-logic                    ← convention plugins (kmp-library, compose, koin, ktor, room)
+:core:domain | :core:data | :core:presentation | :core:design-system
+:feature:<name>:{domain,data,presentation}
+```
+
+with rules: domain depends on nothing; data and presentation depend on domain; features never depend on each other (cross-feature navigation via lambda callbacks); everything may use `core:domain`. Extract in this order: `core:domain` (models + repository interfaces) → `core:design-system` (`app/designsystem` + `app/theme`) → one feature at a time. Do not start this without an explicit request.

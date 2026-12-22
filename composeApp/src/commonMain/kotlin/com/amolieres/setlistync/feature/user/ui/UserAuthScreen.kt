@@ -5,13 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.amolieres.setlistync.app.designsystem.AppDimens
 import com.amolieres.setlistync.app.designsystem.components.AppCenteredLoader
 import com.amolieres.setlistync.feature.user.presentation.UserAuthEvent
@@ -46,6 +46,13 @@ fun UserAuthScreen(
     }
 
     val focusManager = LocalFocusManager.current
+
+    // The ViewModel never rewrites the password, so a one-way sync is enough.
+    val passwordState = rememberTextFieldState(uiState.password)
+    LaunchedEffect(passwordState) {
+        snapshotFlow { passwordState.text.toString() }
+            .collect { onScreenEvent(UserAuthUiEvent.PasswordChanged(it)) }
+    }
 
     Box(
         modifier = Modifier
@@ -99,12 +106,10 @@ fun UserAuthScreen(
 
         Spacer(Modifier.height(AppDimens.SpacingS))
 
-        OutlinedTextField(
-            value = uiState.password,
-            onValueChange = { onScreenEvent(UserAuthUiEvent.PasswordChanged(it)) },
+        OutlinedSecureTextField(
+            state = passwordState,
             label = { Text(stringResource(Res.string.auth_label_password)) },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation()
+            modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(Modifier.height(AppDimens.SpacingL))

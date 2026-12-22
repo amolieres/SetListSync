@@ -33,7 +33,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -175,7 +176,10 @@ fun GigDetailScreen(
     if (uiState.addingSongsToSetId != null) {
         ModalBottomSheet(
             onDismissRequest = { onScreenEvent(GigDetailUiEvent.OnAddSongsDismissed) },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+            )
         ) {
             Text(
                 text = stringResource(Res.string.gig_add_songs),
@@ -196,7 +200,7 @@ fun GigDetailScreen(
                 val targetSetId = uiState.addingSongsToSetId
                 uiState.catalogSongs.forEach { song ->
                     ListItem(
-                        headlineContent = { Text(song.title) },
+                        content = { Text(song.title) },
                         supportingContent = song.originalArtist?.let { { Text(it) } },
                         trailingContent = {
                             IconButton(onClick = {

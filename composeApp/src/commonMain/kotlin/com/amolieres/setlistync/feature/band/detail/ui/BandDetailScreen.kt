@@ -115,7 +115,7 @@ fun BandDetailScreen(
                 // ── Members ───────────────────────────────────────────────
                 val memberCount = uiState.band.members.size
                 ListItem(
-                    headlineContent = { Text(stringResource(Res.string.band_detail_section_members)) },
+                    content = { Text(stringResource(Res.string.band_detail_section_members)) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("$memberCount ${stringResource(if (memberCount == 1) Res.string.member_singular else Res.string.member_plural)}")
@@ -132,7 +132,7 @@ fun BandDetailScreen(
 
                 // ── Songs ─────────────────────────────────────────────────
                 ListItem(
-                    headlineContent = { Text(stringResource(Res.string.band_detail_section_songs)) },
+                    content = { Text(stringResource(Res.string.band_detail_section_songs)) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(pluralStringResource(Res.plurals.band_detail_songs, uiState.songCount, uiState.songCount))

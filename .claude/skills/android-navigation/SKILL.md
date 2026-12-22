@@ -5,6 +5,19 @@ description: |
 ---
  
 # Android / KMP Navigation
+
+
+## SetListSync specifics (read first)
+
+Applies as written, with these project-specific facts:
+
+- Single module: routes live in `feature/<x>/presentation/XxxRoute.kt`; the feature graph lives in `feature/<x>/ui/…NavGraph.kt` (`userGraph`, `mainGraph`, `settingsGraph`, `bandGraph`); `app/navigation/AppNavGraph.kt` assembles them. Start destination is `UserAuthRoute` (auto-login then navigates on).
+- Graphs are **flat** — `composable<XxxRoute> { XxxRoot(...) }` for every screen; `bandGraph` registers all 8 band screens, no nested `navigation<>`.
+- `navController` is only used inside the graph file; Roots receive `onNavigateXxx` lambdas that already carry arguments (`(bandId) -> Unit`). Roots/Screens never see `NavController`.
+- Cross-feature navigation: since there is one module, graphs import other features' `Route` classes directly (e.g. `mainGraph` → `BandDetailRoute`, `SettingsRoute`). That is accepted here; do **not** import another feature's *ui* or *presentation* classes other than its `Route`.
+- Route args are read by the ViewModel through `SavedStateHandle` (key = route property name, e.g. `"bandId"`), not by the composable — so `backStackEntry.toRoute()` is not used in the graphs.
+- Pop-up patterns in use: after creating a band/gig, `navigate(Detail) { popUpTo<CreationRoute> { inclusive = true } }`.
+- Use `data object` for new parameterless routes (older ones are `object`).
  
 ## Principles
  
