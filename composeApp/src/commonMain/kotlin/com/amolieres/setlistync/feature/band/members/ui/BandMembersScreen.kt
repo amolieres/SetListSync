@@ -91,7 +91,7 @@ private fun MemberListItem(
     onDelete: () -> Unit
 ) {
     ListItem(
-        headlineContent = { Text(member.nickname ?: stringResource(Res.string.band_members_default_name)) },
+        content = { Text(member.nickname ?: stringResource(Res.string.band_members_default_name)) },
         supportingContent = {
             if (member.roles.isNotEmpty()) {
                 Text(member.roles.joinToString(" · ") { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } })

@@ -35,7 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -108,7 +109,10 @@ fun GigEditScreen(
     if (uiState.showImportSheet) {
         ModalBottomSheet(
             onDismissRequest = { onScreenEvent(GigEditUiEvent.OnImportDismissed) },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+            )
         ) {
             Text(
                 text = stringResource(Res.string.gig_import_sheet_title),
@@ -128,7 +132,7 @@ fun GigEditScreen(
             } else {
                 uiState.gigsForImport.forEach { gig ->
                     ListItem(
-                        headlineContent = { Text(gig.venue ?: "—") },
+                        content = { Text(gig.venue ?: "—") },
                         supportingContent = {
                             val subtitleParts = buildList {
                                 gig.date?.let { add(it.toString().take(10)) }

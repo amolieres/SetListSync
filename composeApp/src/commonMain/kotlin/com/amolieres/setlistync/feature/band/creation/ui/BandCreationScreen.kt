@@ -233,7 +233,7 @@ private fun Step3Content(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXxs)) {
                 items(uiState.members) { member ->
                     ListItem(
-                        headlineContent = {
+                        content = {
                             Text(member.nickname ?: stringResource(Res.string.band_creation_member_no_nickname))
                         },
                         supportingContent = {
